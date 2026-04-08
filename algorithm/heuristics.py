@@ -36,8 +36,8 @@ def _raw_feature_vector(board: List[List[str]], player: str) -> List[float]:
         centrality(board, player),
     ]
 
-
-def _feature_vector(board: List[List[str]], player: str) -> List[float]:
+ 
+def _feature_vector(board: List[List[str]], player: str) -> List[float]: # skalowanie cech surowych przez odpowiednie wartości skalujące, aby zapewnić, że różne cechy mają porównywalny wpływ na ocenę heurystyczną
     raw = _raw_feature_vector(board, player)
     return [v / s for v, s in zip(raw, _learned_feature_scales)]
 
@@ -122,7 +122,6 @@ def td_update(prev_board: List[List[str]], next_board: List[List[str]],
               terminal: bool = False,
               lr: float = 0.01,
               gamma: float = 0.95) -> float:
-    """One-step TD(0) update for learned heuristic weights."""
     if not _learned_loaded:
         load_learned_weights()
 
@@ -157,7 +156,6 @@ def advancement(board: List[List[str]], player: str) -> float: # advance pionkow
             if cell == player:
                 adv = r / (rows - 1) if player == P1 else (rows - 1 - r) / (rows - 1)
                 score += adv * adv
-    # return score * 14.0
     return score * 10.0
 
 def material(board: List[List[str]], player: str) -> float: # liczba pionkow na planszy, im wiecej tym lepiej
@@ -379,8 +377,8 @@ def h_endgame(board: List[List[str]], player: str) -> float:
     )
 
 
-def h_corridor(board: List[List[str]], player: str) -> float:
-    """Ocena korytarzy: pionki z zablokowaną kolumną są mniej wartościowe."""
+def h_corridor(board: List[List[str]], player: str) -> float: 
+    # sprawdza, czy przeciwnik ma pionki w "korytarzu" czyli blisko celu, im mniej pionków przeciwnika w korytarzu tym lepiej
     rows = len(board)
     cols = len(board[0])
     opp = other(player)
@@ -405,6 +403,7 @@ def h_corridor(board: List[List[str]], player: str) -> float:
     return total * 15.0
 
 def h_adaptive(board: List[List[str]], player: str) -> float:
+    # Wybiera heurystykę na podstawie sytuacji na planszy: jeśli mamy silnego runnera, skupiamy się na endgame; jeśli przeciwnik ma silnego runnera, stawiamy na defensywę; w innych przypadkach balansujemy.
     opp  = other(player)
     rows = len(board)
     cols = len(board[0])

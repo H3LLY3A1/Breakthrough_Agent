@@ -69,7 +69,7 @@ def _clip(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
 
-def _shaping_reward(
+def _shaping_reward( # oblicza nagrodę kształtującą na podstawie zmian w cechach między dwoma stanami planszy
     prev_board,
     next_board,
     player: str,
@@ -79,10 +79,10 @@ def _shaping_reward(
     shape_threat: float,
     shape_clip: float,
 ) -> float:
-    adv_delta = advancement(next_board, player) - advancement(prev_board, player)
-    mat_delta = material(next_board, player) - material(prev_board, player)
-    struct_delta = structure(next_board, player) - structure(prev_board, player)
-    threat_delta = threat_safety(next_board, player) - threat_safety(prev_board, player)
+    adv_delta = advancement(next_board, player) - advancement(prev_board, player) # ocena postępu: im bliżej celu, tym lepiej
+    mat_delta = material(next_board, player) - material(prev_board, player) # ocena materiału: różnica w liczbie pionków, im więcej naszych pionków w porównaniu do przeciwnika, tym lepiej
+    struct_delta = structure(next_board, player) - structure(prev_board, player) # ocena struktury: zmiany w formacji pionków, np. tworzenie silnych formacji lub unikanie słabych
+    threat_delta = threat_safety(next_board, player) - threat_safety(prev_board, player) # ocena zagrożeń: zmiany w bezpieczeństwie naszych pionków, np. unikanie sytuacji, w których przeciwnik może łatwo zbić nasze pionki
 
     r = (
         shape_adv * adv_delta
@@ -90,10 +90,10 @@ def _shaping_reward(
         + shape_struct * struct_delta
         + shape_threat * threat_delta
     )
-    return _clip(r, -shape_clip, shape_clip)
+    return _clip(r, -shape_clip, shape_clip) # ogranicza nagrodę kształtującą do zakresu [-shape_clip, shape_clip]
 
 
-def _collect_samples(
+def _collect_samples( # zbiera próbki stanów planszy i graczy z gier samodzielnych, używając wybranego silnika do generowania ruchów
     episodes: int,
     depth: int,
     engine_name: str,
@@ -210,12 +210,12 @@ def train(
                 break
 
             if current == learned_player:
-                if random.random() < epsilon:
+                if random.random() < epsilon: # losowy ruch dla eksploracji
                     move = random.choice(legal)
-                else:
+                else: # ruch według aktualnej heurystyki i silnika
                     move = _choose_move(engine_name, engine, board, depth, current, use_ab, use_null_move)
             else:
-                move = _choose_move_with_hfn(
+                move = _choose_move_with_hfn( # ruch przeciwnika według wybranej heurystyki
                     engine_name, engine, board, depth, current,
                     opponent_hfn, use_ab, use_null_move,
                 )
@@ -229,14 +229,13 @@ def train(
 
             if current == learned_player:
                 if next_winner == learned_player:
-                    terminal_reward = 1.0
+                    terminal_reward = 1.0 # nagroda za wygraną
                 elif next_winner == other(learned_player):
-                    terminal_reward = -1.0
+                    terminal_reward = -1.0 # kara za przegraną
                 else:
-                    terminal_reward = 0.0
+                    terminal_reward = 0.0 # brak nagrody w przypadku kontynuacji gry
 
                 shaping = 0.0
-                # Keep terminal reward clean; use shaping only on non-terminal transitions.
                 if reward_shaping and next_winner is None:
                     shaping = _shaping_reward(
                         board,
