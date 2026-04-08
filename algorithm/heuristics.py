@@ -1,140 +1,7 @@
-import json
-import math
-from pathlib import Path
 from typing import Callable, Dict, List
 from config import LOSE, WIN, P1, EPS, EMPTY, LASTMOVE
 from core.rules import check_winner, direction, other
 from core.moves import get_moves
-
-
-LEARNED_WEIGHT_FILE = Path(__file__).with_name('learned_weights.json')
-LEARNED_FEATURE_NAMES = (
-    'advancement',
-    'material',
-    'runner_score',
-    'threat_safety',
-    'structure',
-    'centrality',
-)
-LEARNED_DEFAULT_FEATURE_SCALES = (100.0, 16.0, 100.0, 32.0, 8.0, 16.0)
-_learned_feature_scales: List[float] = list(LEARNED_DEFAULT_FEATURE_SCALES)
-_learned_weights: List[float] = [2.5, 1.0, 3.0, 1.0, 0.5, 1.5]
-_learned_loaded = False
-
-
-def _dot(a: List[float], b: List[float]) -> float:
-    return sum(x * y for x, y in zip(a, b))
-
-
-def _raw_feature_vector(board: List[List[str]], player: str) -> List[float]:
-    return [
-        advancement(board, player),
-        material(board, player),
-        runner_score(board, player),
-        threat_safety(board, player),
-        structure(board, player),
-        centrality(board, player),
-    ]
-
-
-def _feature_vector(board: List[List[str]], player: str) -> List[float]:
-    raw = _raw_feature_vector(board, player)
-    return [v / s for v, s in zip(raw, _learned_feature_scales)]
-
-
-def get_learned_feature_scales() -> List[float]:
-    if not _learned_loaded:
-        load_learned_weights()
-    return _learned_feature_scales[:]
-
-
-def set_learned_feature_scales(scales: List[float]) -> None:
-    global _learned_feature_scales
-    if len(scales) != len(LEARNED_FEATURE_NAMES):
-        raise ValueError('Invalid number of scales.')
-    _learned_feature_scales = [max(float(s), EPS) for s in scales]
-
-
-def auto_calibrate_feature_scales(samples: List[tuple]) -> List[float]:
-    if not samples:
-        return get_learned_feature_scales()
-
-    cols = len(LEARNED_FEATURE_NAMES)
-    sums = [0.0] * cols
-    sums2 = [0.0] * cols
-    n = 0
-
-    for board, player in samples:
-        vals = _raw_feature_vector(board, player)
-        for i, v in enumerate(vals):
-            sums[i] += v
-            sums2[i] += v * v
-        n += 1
-
-    scales: List[float] = []
-    for i in range(cols):
-        mean = sums[i] / n
-        var = max(0.0, (sums2[i] / n) - mean * mean)
-        std = math.sqrt(var)
-        min_scale = LEARNED_DEFAULT_FEATURE_SCALES[i] * 0.05
-        scales.append(max(std, min_scale, EPS))
-
-    set_learned_feature_scales(scales)
-    return get_learned_feature_scales()
-
-
-def load_learned_weights(path: Path = LEARNED_WEIGHT_FILE) -> List[float]:
-    global _learned_weights, _learned_loaded
-    try:
-        data = json.loads(path.read_text(encoding='utf-8'))
-        w = data.get('weights')
-        if isinstance(w, list) and len(w) == len(LEARNED_FEATURE_NAMES):
-            _learned_weights = [float(x) for x in w]
-        fs = data.get('feature_scales')
-        if isinstance(fs, list) and len(fs) == len(LEARNED_FEATURE_NAMES):
-            set_learned_feature_scales([float(x) for x in fs])
-    except FileNotFoundError:
-        pass
-    except (json.JSONDecodeError, OSError, TypeError, ValueError):
-        pass
-    _learned_loaded = True
-    return _learned_weights[:]
-
-
-def save_learned_weights(path: Path = LEARNED_WEIGHT_FILE) -> None:
-    payload = {
-        'feature_names': list(LEARNED_FEATURE_NAMES),
-        'feature_scales': _learned_feature_scales,
-        'weights': _learned_weights,
-    }
-    path.write_text(json.dumps(payload, indent=2), encoding='utf-8')
-
-
-def td_eval(board: List[List[str]], player: str) -> float:
-    if not _learned_loaded:
-        load_learned_weights()
-    f = _feature_vector(board, player)
-    return _dot(_learned_weights, f)
-
-
-def td_update(prev_board: List[List[str]], next_board: List[List[str]],
-              player: str, reward: float,
-              terminal: bool = False,
-              lr: float = 0.01,
-              gamma: float = 0.95) -> float:
-    """One-step TD(0) update for learned heuristic weights."""
-    if not _learned_loaded:
-        load_learned_weights()
-
-    v_now = td_eval(prev_board, player)
-    v_next = 0.0 if terminal else td_eval(next_board, player)
-    delta = reward + gamma * v_next - v_now
-    f = _feature_vector(prev_board, player)
-
-    for i in range(len(_learned_weights)):
-        _learned_weights[i] += lr * delta * f[i]
-
-    return delta
 
 
 def evaluate(board: List[List[str]], player: str, heuristicf: Callable) -> float:
@@ -380,7 +247,6 @@ def h_endgame(board: List[List[str]], player: str) -> float:
 
 
 def h_corridor(board: List[List[str]], player: str) -> float:
-    """Ocena korytarzy: pionki z zablokowaną kolumną są mniej wartościowe."""
     rows = len(board)
     cols = len(board[0])
     opp = other(player)

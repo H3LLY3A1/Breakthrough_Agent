@@ -26,23 +26,23 @@ def reset_stats() -> None:
     history = {}
 
 
-def _move_key(player: str, move: Move) -> Tuple[str, int, int, int, int]:
+def move_key(player: str, move: Move) -> Tuple[str, int, int, int, int]: # We create a key for the history table based on the player and the move, we use a tuple of (player, r0, c0, r1, c1) as the key
     return (player,) + move
 
 
-def _record_killer(move: Move, depth: int) -> None:
+def record_killer(move: Move, depth: int) -> None: # We record the killer move for the given depth that created beta-cutoff, we keep track of the two most recent killer moves for each depth
     pair = killers.setdefault(depth, [None, None])
     if move != pair[0]:
         pair[1] = pair[0]
         pair[0] = move
 
 
-def _record_history(player: str, move: Move, depth: int) -> None:
-    key = _move_key(player, move)
-    history[key] = history.get(key, 0) + depth * depth
+def record_history(player: str, move: Move, depth: int) -> None: # moves that cause cutoffs in given depth are recorded in the history table with a score based on the depth, we want to prioritize moves that cause cutoffs at higher depths
+    key = move_key(player, move)
+    history[key] = history.get(key, 0) + depth * depth # depth * depth is a common way to give more weight to moves that cause cutoffs at higher depths, we want to prioritize moves that cause cutoffs earlier in the search
 
 
-def _order_with_killers(board: List[List[str]], player: str,
+def order_with_killers(board: List[List[str]], player: str,
                         moves: List[Move], depth: int) -> List[Move]:
     pair = killers.setdefault(depth, [None, None])
     tactical = order_moves(board, player, moves)
@@ -53,13 +53,13 @@ def _order_with_killers(board: List[List[str]], player: str,
             return 90_000_000
         if move == pair[1]:
             return 89_000_000
-        h = history.get(_move_key(player, move), 0)
+        h = history.get(move_key(player, move), 0)
         return h * 1_000 + tactical_rank.get(move, 0)
 
     return sorted(moves, key=score, reverse=True)
 
 
-def _is_endgame(board: List[List[str]]) -> bool:
+def is_endgame(board: List[List[str]]) -> bool: # for heuristics  and null move pruning, we want to know if we are in the endgame
     total = sum(cell == P1 or cell == P2 for row in board for cell in row)
     return total <= NULL_ENDGAME_PIECES
 
@@ -77,7 +77,9 @@ def negamax(board: List[List[str]], depth: int,
     if winner is not None or depth == 0:
         return evaluate(board, player, hfn), None
 
-    if use_ab and use_null_move and allow_null and depth >= 3 and not _is_endgame(board):
+    if use_ab and use_null_move and allow_null and depth >= 3 and not is_endgame(board): 
+        # na pewno musi byc w miare glebokie drzewo (na pewno wiecej niz 2 ply, bo inaczej to nie ma sensu), a z drugiej strony nie chcemy robic null move pruning w endgame, bo tam jest malo ruchow i moze to byc szkodliwe, a z drugiej strony w midgame moze to byc bardzo pomocne, bo jest duzo ruchow i mozemy szybko odciac duze czesci drzewa
+    
         null_depth = depth - 1 - NULL_REDUCTION
         if null_depth >= 0:
             null_val, _ = negamax(
@@ -89,14 +91,14 @@ def negamax(board: List[List[str]], depth: int,
                 allow_null=False,
             )
             null_val = -null_val
-            if null_val >= beta:
+            if null_val >= beta: # if the value returned by the null move search is greater than or equal to beta, we can assume that the position is good enough for the opponent and we can cut off this branch
                 return beta, None
 
     moves = get_moves(board, player)
     if not moves:
         return -INF, None
 
-    ordered_moves = _order_with_killers(board, player, moves, depth)
+    ordered_moves = order_with_killers(board, player, moves, depth)
     best_val = -INF
     best_move: Optional[Move] = ordered_moves[0]
 
@@ -110,7 +112,7 @@ def negamax(board: List[List[str]], depth: int,
             use_null_move=use_null_move,
             allow_null=True,
         )
-        val = -val
+        val = -val # Negate the value because we are switching players
 
         if val > best_val:
             best_val = val
@@ -119,8 +121,8 @@ def negamax(board: List[List[str]], depth: int,
         if use_ab:
             alpha = max(alpha, best_val)
             if alpha >= beta:
-                _record_killer(move, depth)
-                _record_history(player, move, depth)
+                record_killer(move, depth)
+                record_history(player, move, depth)
                 break
 
     return best_val, best_move

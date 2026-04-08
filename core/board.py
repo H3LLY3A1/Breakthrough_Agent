@@ -36,7 +36,6 @@ def copy_board(board: List[List[str]]) -> List[List[str]]:
 
 
 def board_hash(board: List[List[str]]) -> tuple:
-    """Zwraca hashowaną krotkę planszy – klucz tablicy transpozycji."""
     return tuple(tuple(row) for row in board)
 
 

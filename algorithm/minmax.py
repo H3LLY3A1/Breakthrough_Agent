@@ -122,7 +122,7 @@ def alfabeta(board: List[List[str]], depth: int, alpha: float, beta: float, maxi
     return best_val, best_move
 
 
-def reset_stats() -> None: # For part: Na standardowym wyjściu błędów powinna zostać zwrócona liczba odwiedzonych węzłów drzewa decyzyjnego.
+def reset_stats() -> None: 
     global visited, tt
     visited = 0
     tt = {}
@@ -134,25 +134,15 @@ def iterative_deepening(board: List[List[str]], max_depth: int,
                         use_ab: bool = True,
                         time_limit: Optional[float] = None
                         ) -> Optional[Move]:
-    """Pogłębianie iteracyjne: przeszukuje d=1, 2, …, max_depth.
-
-    Zalety:
-      • Zawsze mamy wynik dla d=1 nawet jeśli czas się skończy.
-      • Tablica transpozycji z poprzedniej iteracji poprawia
-        porządkowanie ruchów w następnej → efektywniejsze cięcia.
-
-    Jeśli time_limit jest ustawiony (sekundy), zatrzymuje się
-    gdy minęło >85% limitu (15% buforu na dokończenie ruchu).
-    """
-    best_move: Optional[Move] = None
-    t0 = time()
+    best_move: Optional[Move] = None # To store the best move found so far
+    t0 = time() # If we have a time limit, we want to stop searching when we are close to it
 
     for d in range(1, max_depth + 1):
-        if time_limit and (time() - t0) > time_limit * 0.85:
+        if time_limit and (time() - t0) > time_limit * 0.85: # We stop searching if we are close to the time limit, we use 85% of the time limit to be safe
             break
 
         if use_ab:
-            _, move = alfabeta(board, d, -INF, INF,
+            _, move = alfabeta(board, d, -INF, INF, # We call alfabeta for the current depth, we use -INF and INF as initial alpha and beta values
                                 True, player, hfn, use_tt=True)
         else:
             _, move = minmax(board, d, True, player, hfn)

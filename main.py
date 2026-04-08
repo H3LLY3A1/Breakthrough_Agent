@@ -10,7 +10,7 @@ Przykłady:
   python main.py --match -h1 aggressive -h2 defensive -d 4 -v
   python main.py --extended --player B -d 4 -h1 adaptive
   python main.py -d 3 --no-ab
-    python main.py -d 5 --engine negamax --no-null-move
+  python main.py -d 5 --engine negamax --no-null-move
   python main.py -d 4 < plansza.txt
 
 

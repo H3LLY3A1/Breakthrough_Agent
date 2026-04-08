@@ -24,5 +24,5 @@ TT_LOWER = 1
 TT_UPPER = 2  
 
 
-NULL_REDUCTION = 2
+NULL_REDUCTION = 1 # i think i is better to have a smaller reduction, because breakthrough has a relatively small branching factor, and we don't want to miss too many good moves by doing a large reduction
 NULL_ENDGAME_PIECES = 12
