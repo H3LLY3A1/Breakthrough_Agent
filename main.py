@@ -1,6 +1,6 @@
 """
 Tryby uruchomienia:
-  (brak flag)    – Wersja podstawowa: pełna gra AI vs AI
+                 – Wersja podstawowa: pełna gra agent vs agent
   --match        – Wersja rozszerzona: mecz dwóch agentów (różne heurystyki)
   --extended     – Wersja rozszerzona: agent pipe (stdin→stdout)
 
@@ -22,7 +22,6 @@ HEURYSTYKI:
   endgame     H5: Końcówki – wygraj za wszelką cenę (runner)
     corridor    H6: Korytarza – analiza blokad kolumnowych
     adaptive    H7: Adaptacyjna – automatycznie przełącza strategię
-    learned     H8: Learned TD – wagi uczone przez self-play
 """
 
 import sys

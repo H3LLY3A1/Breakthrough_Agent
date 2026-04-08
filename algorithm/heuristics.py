@@ -290,9 +290,6 @@ def h_adaptive(board: List[List[str]], player: str) -> float:
     else:
         return h_endgame(board, player)
 
-
-def h_learned(board: List[List[str]], player: str) -> float:
-    return td_eval(board, player)
     
 
 
@@ -304,5 +301,4 @@ HEURISTICS: Dict[str, Callable] = {
     'endgame':    h_endgame,
     'corridor':   h_corridor,
     'adaptive':   h_adaptive,
-    'learned':    h_learned,
 }
