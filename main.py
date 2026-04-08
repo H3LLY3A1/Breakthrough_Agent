@@ -11,6 +11,7 @@ Przykłady:
   python main.py --extended --player B -d 4 -h1 adaptive
   python main.py -d 3 --no-ab
     python main.py -d 5 --engine negamax --no-null-move
+  python main.py -d 5 --engine pvs -h1 supreme -h2 supreme
   python main.py -d 4 < plansza.txt
 
 
@@ -44,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument('-d', '--depth', type=int, default=DEFAULT_DEPTH)
-    parser.add_argument('--engine', choices=['minmax', 'negamax'], default='minmax')
+    parser.add_argument('--engine', choices=['minmax', 'negamax', 'pvs'], default='pvs')
     parser.add_argument('-h1', '--heuristic1', default=DEFAULT_H1, choices=HEURISTICS.keys(), metavar='HEURYSTYKA')
     parser.add_argument('-h2', '--heuristic2', default=DEFAULT_H2, choices=HEURISTICS.keys(), metavar='HEURYSTYKA')
     parser.add_argument('--no-ab', action='store_true')

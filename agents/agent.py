@@ -6,6 +6,7 @@ from core.rules import check_winner, other
 from core.moves import get_moves
 from algorithm import minmax as minmax_engine
 from algorithm import negamax as negamax_engine
+from algorithm import pvs as pvs_engine
 from algorithm.heuristics import HEURISTICS
 
 
@@ -26,7 +27,12 @@ def extended_agent(depth: int, player: str,
                    hfn_name: str, use_ab: bool = True,
                    engine: str = 'minmax',
                    use_null_move: bool = True) -> None:
-    search_engine = negamax_engine if engine == 'negamax' else minmax_engine
+    if engine == 'pvs':
+        search_engine = pvs_engine
+    elif engine == 'negamax':
+        search_engine = negamax_engine
+    else:
+        search_engine = minmax_engine
     search_engine.reset_stats()
     hfn = HEURISTICS[hfn_name]
 
@@ -57,7 +63,7 @@ def extended_agent(depth: int, player: str,
             sys.stdout.flush()
             continue
 
-        if engine == 'negamax':
+        if engine in ('negamax', 'pvs'):
             move = search_engine.choose_move(
                 board, depth, player, hfn,
                 use_ab=use_ab,

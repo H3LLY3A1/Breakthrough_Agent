@@ -8,10 +8,12 @@ from core.moves import apply_move, get_moves
 from core.rules import check_winner, other
 from algorithm import minmax as minmax_engine
 from algorithm import negamax as negamax_engine
+from algorithm import pvs as pvs_engine
 from algorithm.heuristics import (
     HEURISTICS,
     advancement,
     auto_calibrate_feature_scales,
+    lane_control,
     structure,
     threat_safety,
     material,
@@ -24,14 +26,18 @@ from algorithm.heuristics import (
 
 
 def _pick_engine(name: str):
-    return negamax_engine if name == 'negamax' else minmax_engine
+    if name == 'pvs':
+        return pvs_engine
+    if name == 'negamax':
+        return negamax_engine
+    return minmax_engine
 
 
 Sample = Tuple[List[List[str]], str]
 
 
 def _choose_move(engine_name: str, engine, board, depth, current, use_ab, use_null_move):
-    if engine_name == 'negamax':
+    if engine_name in ('negamax', 'pvs'):
         return engine.choose_move(
             board, depth, current, h_learned,
             use_ab=use_ab,
@@ -42,7 +48,7 @@ def _choose_move(engine_name: str, engine, board, depth, current, use_ab, use_nu
 
 def _choose_move_with_hfn(engine_name: str, engine, board, depth, current,
                           hfn, use_ab, use_null_move):
-    if engine_name == 'negamax':
+    if engine_name in ('negamax', 'pvs'):
         return engine.choose_move(
             board, depth, current, hfn,
             use_ab=use_ab,
@@ -77,18 +83,21 @@ def _shaping_reward(
     shape_mat: float,
     shape_struct: float,
     shape_threat: float,
+    shape_lane: float,
     shape_clip: float,
 ) -> float:
-    adv_delta = advancement(next_board, player) - advancement(prev_board, player)
-    mat_delta = material(next_board, player) - material(prev_board, player)
-    struct_delta = structure(next_board, player) - structure(prev_board, player)
+    adv_delta    = advancement(next_board, player) - advancement(prev_board, player)
+    mat_delta    = material(next_board, player)    - material(prev_board, player)
+    struct_delta = structure(next_board, player)   - structure(prev_board, player)
     threat_delta = threat_safety(next_board, player) - threat_safety(prev_board, player)
+    lane_delta   = lane_control(next_board, player) - lane_control(prev_board, player)
 
     r = (
-        shape_adv * adv_delta
-        + shape_mat * mat_delta
-        + shape_struct * struct_delta
-        + shape_threat * threat_delta
+        shape_adv    * adv_delta
+      + shape_mat    * mat_delta
+      + shape_struct * struct_delta
+      + shape_threat * threat_delta
+      + shape_lane   * lane_delta
     )
     return _clip(r, -shape_clip, shape_clip)
 
@@ -162,6 +171,7 @@ def train(
     shape_mat: float,
     shape_struct: float,
     shape_threat: float,
+    shape_lane: float,
     shape_clip: float,
 ) -> None:
     random.seed(seed)
@@ -170,18 +180,23 @@ def train(
     engine = _pick_engine(engine_name)
 
     if auto_scale:
+        # Use negamax for fast sample collection regardless of training engine.
+        scale_engine_name = 'negamax' if engine_name == 'pvs' else engine_name
         samples = _collect_samples(
             episodes=scale_episodes,
             depth=max(1, depth - 1),
-            engine_name=engine_name,
+            engine_name=scale_engine_name,
             use_ab=use_ab,
             use_null_move=use_null_move,
-            epsilon=max(epsilon, 0.2),
+            epsilon=max(epsilon, 0.3),
             sample_cap=scale_samples,
             opening_plies=opening_plies,
         )
         scales = auto_calibrate_feature_scales(samples)
-        print(f"Auto-calibrated feature scales from {len(samples)} samples: {scales}")
+        print(f"Auto-calibrated feature scales from {len(samples)} samples:")
+        from algorithm.heuristics import LEARNED_FEATURE_NAMES
+        for name, scale in zip(LEARNED_FEATURE_NAMES, scales):
+            print(f"  {name:20s}: {scale:.4f}")
     else:
         print(f"Using existing feature scales: {get_learned_feature_scales()}")
 
@@ -236,7 +251,6 @@ def train(
                     terminal_reward = 0.0
 
                 shaping = 0.0
-                # Keep terminal reward clean; use shaping only on non-terminal transitions.
                 if reward_shaping and next_winner is None:
                     shaping = _shaping_reward(
                         board,
@@ -246,6 +260,7 @@ def train(
                         shape_mat=shape_mat,
                         shape_struct=shape_struct,
                         shape_threat=shape_threat,
+                        shape_lane=shape_lane,
                         shape_clip=shape_clip,
                     )
 
@@ -270,13 +285,19 @@ def train(
             p2_wins += 1
 
         if ep % max(1, episodes // 10) == 0:
+            learned_win_rate = (
+                p1_wins / ep if learned_player == P1 else p2_wins / ep
+            )
             print(
-                f"Episode {ep}/{episodes} | "
-                f"P1 wins: {p1_wins} | P2 wins: {p2_wins} | "
+                f"Episode {ep:4d}/{episodes} | "
+                f"P1 wins: {p1_wins:3d} | P2 wins: {p2_wins:3d} | "
                 f"last_opp={opponent_h_name}"
             )
 
     save_learned_weights()
+    print("\nFinal win distribution:")
+    print(f"  P1: {p1_wins}/{episodes} ({100*p1_wins/episodes:.1f}%)")
+    print(f"  P2: {p2_wins}/{episodes} ({100*p2_wins/episodes:.1f}%)")
     print("Saved updated weights to algorithm/learned_weights.json")
 
 
@@ -285,27 +306,30 @@ def build_parser() -> argparse.ArgumentParser:
         prog='train_td',
         description='Self-play TD(0) training for learned heuristic weights.',
     )
-    p.add_argument('--episodes', type=int, default=200)
-    p.add_argument('--depth', type=int, default=2)
-    p.add_argument('--engine', choices=['minmax', 'negamax'], default='negamax')
-    p.add_argument('--no-ab', action='store_true')
-    p.add_argument('--no-null-move', action='store_true')
-    p.add_argument('--epsilon', type=float, default=0.10)
-    p.add_argument('--lr', type=float, default=0.01)
-    p.add_argument('--gamma', type=float, default=0.95)
-    p.add_argument('--seed', type=int, default=42)
-    p.add_argument('--no-auto-scale', action='store_true')
-    p.add_argument('--scale-samples', type=int, default=3000)
-    p.add_argument('--scale-episodes', type=int, default=100)
-    p.add_argument('--opening-plies', type=int, default=4)
-    p.add_argument('--opponents', default='adaptive,corridor,balanced,learned')
-    p.add_argument('--reward-shaping', action='store_true')
-    p.add_argument('--shape-weight', type=float, default=0.25)
-    p.add_argument('--shape-adv', type=float, default=0.008)
-    p.add_argument('--shape-mat', type=float, default=0.015)
-    p.add_argument('--shape-struct', type=float, default=0.004)
-    p.add_argument('--shape-threat', type=float, default=0.004)
-    p.add_argument('--shape-clip', type=float, default=0.05)
+    p.add_argument('--episodes',        type=int,   default=400)
+    p.add_argument('--depth',           type=int,   default=2)
+    p.add_argument('--engine',          choices=['minmax', 'negamax', 'pvs'], default='negamax')
+    p.add_argument('--no-ab',           action='store_true')
+    p.add_argument('--no-null-move',    action='store_true')
+    p.add_argument('--epsilon',         type=float, default=0.08)
+    p.add_argument('--lr',              type=float, default=0.008)
+    p.add_argument('--gamma',           type=float, default=0.97)
+    p.add_argument('--seed',            type=int,   default=42)
+    p.add_argument('--no-auto-scale',   action='store_true')
+    p.add_argument('--scale-samples',   type=int,   default=4000)
+    p.add_argument('--scale-episodes',  type=int,   default=120)
+    p.add_argument('--opening-plies',   type=int,   default=4)
+    # Train against the strongest opponents so learned weights improve against best play.
+    p.add_argument('--opponents',       default='supreme,adaptive,tempo,balanced,aggressive')
+    p.add_argument('--reward-shaping',  action='store_true', default=True)
+    p.add_argument('--no-reward-shaping', dest='reward_shaping', action='store_false')
+    p.add_argument('--shape-weight',    type=float, default=0.25)
+    p.add_argument('--shape-adv',       type=float, default=0.010)
+    p.add_argument('--shape-mat',       type=float, default=0.015)
+    p.add_argument('--shape-struct',    type=float, default=0.004)
+    p.add_argument('--shape-threat',    type=float, default=0.004)
+    p.add_argument('--shape-lane',      type=float, default=0.008)
+    p.add_argument('--shape-clip',      type=float, default=0.05)
     return p
 
 
@@ -314,7 +338,7 @@ def main() -> None:
     pool = [name.strip() for name in args.opponents.split(',') if name.strip()]
     for name in pool:
         if name not in HEURISTICS:
-            raise ValueError(f"Unknown heuristic in --opponents: {name}")
+            raise ValueError(f"Unknown heuristic in --opponents: {name!r}")
 
     train(
         episodes=args.episodes,
@@ -337,6 +361,7 @@ def main() -> None:
         shape_mat=args.shape_mat,
         shape_struct=args.shape_struct,
         shape_threat=args.shape_threat,
+        shape_lane=args.shape_lane,
         shape_clip=args.shape_clip,
     )
 

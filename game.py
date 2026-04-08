@@ -6,6 +6,7 @@ from core.rules import check_winner, other
 from core.moves import apply_move
 from algorithm import minmax as minmax_engine
 from algorithm import negamax as negamax_engine
+from algorithm import pvs as pvs_engine
 from algorithm.heuristics import HEURISTICS
 
 Move = Tuple[int, int, int, int]
@@ -23,7 +24,12 @@ def play_game(board:      List[List[str]],
               verbose:    bool = False,
               time_limit: Optional[float] = None
               ) -> Tuple[List[List[str]], int, Optional[str], float, List[TurnLog], int]:
-    search_engine = negamax_engine if engine == 'negamax' else minmax_engine
+    if engine == 'pvs':
+        search_engine = pvs_engine
+    elif engine == 'negamax':
+        search_engine = negamax_engine
+    else:
+        search_engine = minmax_engine
     search_engine.reset_stats()
 
     h1 = HEURISTICS[h1_name]
@@ -42,7 +48,7 @@ def play_game(board:      List[List[str]],
 
         hfn    = h1 if current == P1 else h2
         t_move = time.time()
-        if engine == 'negamax':
+        if engine in ('negamax', 'pvs'):
             move = search_engine.choose_move(
                 board, depth, current, hfn,
                 use_ab=use_ab,

@@ -2,8 +2,8 @@
 DEFAULT_DEPTH   = 4
 DEFAULT_ROWS    = 8
 DEFAULT_COLS    = 8
-DEFAULT_H1      = 'adaptive'
-DEFAULT_H2      = 'adaptive'
+DEFAULT_H1      = 'supreme'
+DEFAULT_H2      = 'supreme'
 P1     = 'B'   
 P2     = 'W' 
 EMPTY  = '_'   

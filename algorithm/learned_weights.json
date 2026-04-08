@@ -1,26 +1,23 @@
 {
   "feature_names": [
     "advancement",
+    "opp_advancement",
     "material",
     "runner_score",
+    "opp_runner_score",
     "threat_safety",
     "structure",
-    "centrality"
+    "centrality",
+    "lane_control",
+    "capture_asymmetry",
+    "mobility_own",
+    "mobility_opp",
+    "forward_coverage_own"
   ],
   "feature_scales": [
-    8.03,
-    2.8,
-    10.0,
-    999999.0,
-    0.95,
-    0.86
+    8.0, 8.0, 4.0, 10.0, 10.0, 4.0, 4.0, 2.0, 8.0, 2.0, 10.0, 10.0, 10.0
   ],
   "weights": [
-    3.8393813483597276,
-   -0.0035496977368471684,
-    0.238271838996723845,
-    0.0,
-    0.016282866668870057,
-    -0.017072743143489902
+    30.0, -15.0, 6.0, 30.0, -25.0, 8.0, 4.0, 2.0, 15.0, 4.0, 35.0, -20.0, 10.0
   ]
 }

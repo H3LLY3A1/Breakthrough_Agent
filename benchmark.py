@@ -114,7 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument('--games', type=int, default=20)
     p.add_argument('--depth', type=int, default=DEFAULT_DEPTH)
-    p.add_argument('--engine', choices=['minmax', 'negamax'], default='negamax')
+    p.add_argument('--engine', choices=['minmax', 'negamax', 'pvs'], default='negamax')
     p.add_argument('--hA', default='learned', help='Heuristic A name')
     p.add_argument('--hB', default='adaptive', help='Heuristic B name')
     p.add_argument('--no-ab', action='store_true')
